@@ -3,9 +3,12 @@
 //! Nothing here knows a boot protocol. A server built on these pieces decides
 //! what to answer and which options to add.
 
+pub mod classless;
 mod lease;
 mod message;
+pub mod msft;
 pub mod options;
+pub mod relay_info;
 
 pub use lease::Leases;
 pub use message::{FIXED_LEN, HEADER_LEN, MAGIC_COOKIE, MIN_PACKET, Message, MessageType, Op};
