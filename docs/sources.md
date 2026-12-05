@@ -90,3 +90,29 @@ milestone already in `ROADMAP.md`; "tolerate" means decode as an opaque option, 
 
 This table is a map for a later pass: titles and "current" are as the listing printed them, nothing here was read.
 `rfc_info` should be run on a document before a row cites it, and its sections read.
+
+## Update 2026-12-05 (later): sources now on disk and read
+
+The owner said to take all free sources, so the downloads that the survey above held back were done (or found already
+done by a sibling session):
+
+- **IANA** (`primarysource iana`, files under `D:eference\iana`, CC0 per the importer's notes): `bootp-dhcp-parameters`
+  (file updated 2026-02-02), `dhcpv6-parameters` (file updated 2026-09-01) and `arp-parameters` are imported. Read:
+  - DHCP message type 53 has **18** values (1 to 8 from RFC 2132, 9 FORCERENEW, 10 to 13 leasequery, 14 and 15 bulk
+    leasequery, 16 to 18 active leasequery and TLS).
+  - DHCPv6 message types run 0 (reserved) to 37 (14 to 37 are leasequery, reconfigure-request, DHCPv4-over-DHCPv6,
+    active leasequery, failover and address-registration messages), 38 to 255 unassigned. The thirteen of RFC 9915 7.3
+    are 1 to 13.
+  - DHCPv6 status codes 0 to 23 (5 UseMulticast is marked obsolete; 6 NoPrefixAvail cites RFC 3633 and RFC 9915).
+  - DUID types 1 to 4.
+  - The relay agent sub-option registry has 22 records (1 circuit ID through 19 relay source port, 151 and 152 for
+    VSS).
+  - The DHCPv4 options registry has 190 records; option 82 is Relay Agent Information, 121 Classless Static Route,
+    224 to 254 Reserved (Private Use). DHCPv6 has a Processor Architecture registry of 43 records that pxekit needs.
+  - Read with `python -c` calling `primarysource.cli.main` or the `primarysource iana` subcommands. This session has no
+    `iana_*` MCP tool.
+- **`[MS-DHCPE]` and `[MS-DHCPF]`** are downloaded under `D:eference\openspecs\pages` (116 and 92 pages); `[MS-DHCPM]`
+  (443 pages) is not and is not a wire-format source. `[MS-DHCPE]` was read through `openspecs_read`; its findings are in
+  row `dhcp4.interop.windows`. Windows-specific traps the spec itself has: 3.2.5.1 writes the RAS client identifier prefix
+  without the trailing space that 3.2.5.2 has; 2.2.8 says option 249 should be used "instead of or in addition to" 121;
+  2.2.5 gives a vendor class length of 8 that is wrong for the XBOX string.
