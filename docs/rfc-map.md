@@ -12,6 +12,7 @@ Sources outside the RFC series are in [sources.md](sources.md).
 |---|---|---|---|---|---|
 | RFC 951 | Bootstrap Protocol | Draft Standard, current; updated by RFC 1395, 1497, 1532, 1542, 5494 | 1985-09 | 0 verified (1 on file) | the BOOTP message and plain-BOOTP clients (`dhcp4.header`, `dhcp4.bootp`) |
 | RFC 1542 | Clarifications and Extensions for the Bootstrap Protocol | Draft Standard, current; obsoletes RFC 1532; updates RFC 951 | 1993-10 | 1 verified: 544, technical, 3.1.1 | relay behaviour and the BROADCAST flag (`dhcp4.bootp`, `dhcp4.relay`) |
+| RFC 1534 | Interoperation Between DHCP and BOOTP | Draft Standard, current (per the `dhcp` subject listing; `rfc_info` not run) | 1993-10 | verified erratum 545, technical (the text says option 51, it means 53) | the rule that a request without option 53 is BOOTP (`dhcp4.bootp`) |
 | RFC 2131 | Dynamic Host Configuration Protocol | Draft Standard, current; obsoletes RFC 1541; updated by RFC 3396, 4361, 5494, 6842 | 1997-03 | 7 verified (all editorial as read for 4.1: 490, 7177, 7367) | the DHCPv4 exchange; sections 2, 2.2, 3, 4.1, 4.3.1 to 4.3.6 |
 | RFC 2132 | DHCP Options and BOOTP Vendor Extensions | Draft Standard, current; obsoletes RFC 1533; updated by RFC 3442, 3942, 4361, 4833, 5494 | 1997-03 | 2 verified: 486 (technical, 9.6), 2305 (technical, 3.10 copy error) | option format (2), pad and end (3.1, 3.2), typed options, vendor specific information (8.4), overload (9.3), message type (9.6), vendor class (9.13), client identifier (9.14) |
 | RFC 3396 | Encoding Long Options in DHCPv4 | Proposed Standard, current; updates RFC 2131 | 2002-11 | none | repeated and over-255-byte options (`dhcp4.options.long`) |
@@ -42,11 +43,18 @@ Sources outside the RFC series are in [sources.md](sources.md).
 | RFC 9915 HOP_COUNT_LIMIT | not recorded | 7.6, table 1: 8 | the cap in `dhcp6.relay` |
 | RFC 9915 DUID length | not recorded | 11.1: at least 1, at most 128 octets after the 2-octet type; types 1 to 4 | `dhcp6.duid` |
 | RFC 3046 | status only | 2.2 read: servers claiming support SHALL echo the whole option in every reply, SHOULD copy it as the last option, SHALL NOT place it in overloaded `sname` or `file`; if it cannot be copied in full, send the reply without it | `dhcp4.relayinfo` |
+| RFC 2131 overload and long options | `dhcp4.options.overload` cited RFC 2132 9.3 alone | The parsing order (options, `file`, `sname`), the end and padding rules and the boundary rule are in RFC 2131 4.1, not 9.3; RFC 3396 5 to 7 gives the concatenation order | rows corrected |
+| RFC 2131 DECLINE | row said DECLINE and RELEASE both free the lease | 4.3.3: the server marks the address not available; only RELEASE (4.3.4) returns it | `dhcp4.server.fsm` corrected |
+| RFC 6842 | "echoes it where the updates allow" | 3: the server MUST return option 61 unaltered if the client sent it and MUST NOT add it otherwise | `dhcp4.clientid` corrected |
+| RFC 9915 HOP_COUNT_LIMIT | "nesting depth capped at 8" | 7.6 and 19.1.2: a relay discards a Relay-forward whose hop-count is at least 8; the first relay sets 0, so up to 9 levels | `dhcp6.relay` corrected |
+| RFC 9915 Option Request | "boot options are sent only when requested" | 21.7 and 18.3: a request, not a restriction; only some options are returned solely when requested (21.17, 21.23) | `dhcp6.oro` corrected |
+| RFC 9915 User Class and Vendor Class | one description for both | 21.15 has no enterprise number; 21.16 does; 21.17 carries TLV sub-options | `dhcp6.vendor` corrected |
+| RFC 6607 8 | RFC 3046 echo "in full" | the echo rule has an exception for sub-options that say otherwise (VSS-Control is not copied, 7.2) | `dhcp4.relayinfo` corrected |
 
 ## Not re-read this pass (re-read at `src.recheck`)
 
-- RFC 2131 sections 2, 3, 4.1, 4.3.1 to 4.3.6 and RFC 2132 sections 3.x, 9.x were confirmed to exist by outline; their
-  text was last read by the pxekit pass, and a row built from them waits for a fresh read.
+- RFC 2131 sections 2, 3, 4.1, 4.3.x and RFC 2132 sections 3.x, 9.x: read for the rows by verification passes on
+  2026-12-05 except RFC 2132 3.x and 9.1 to 9.12 individually (outline only); `src.recheck` closes the rest.
 - RFC 3396 and RFC 4361/6842 body text: status and relationships only.
 - RFC 9915 sections 13, 16.1 to 16.11, 18.x, 21.4 to 21.25: outline only (16.12, 7.2, 7.3, 8, 9.1, 11.1, 19.4, 21.1 and
   Appendix A were read).
