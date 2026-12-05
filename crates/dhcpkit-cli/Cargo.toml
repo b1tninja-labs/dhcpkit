@@ -10,7 +10,6 @@ repository = "https://github.com/b1tninja-labs/dhcpkit"
 keywords = ["dhcp", "dhcpv6", "packet", "inspector", "cli"]
 categories = ["command-line-utilities", "network-programming"]
 include = ["src/**", "README.md", "Cargo.toml", "LICENSE"]
-publish = false # removed at publish time by the publishing manager
 
 [[bin]]
 name = "dhcpkit"
