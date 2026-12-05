@@ -54,7 +54,7 @@ Sources outside the RFC series are in [sources.md](sources.md).
 ## Not re-read this pass (re-read at `src.recheck`)
 
 - RFC 2131 sections 2, 3, 4.1, 4.3.x and RFC 2132 sections 3.x, 9.x: read for the rows by verification passes on
-  2026-12-05 except RFC 2132 3.x and 9.1 to 9.12 individually (outline only); `src.recheck` closes the rest.
+  2026-12-05 and RFC 2132 2, 3.x and 9.x (the options in `dhcp4.options.core`) are read too; `src.recheck` closes the rest.
 - RFC 3396 and RFC 4361/6842 body text: status and relationships only.
 - RFC 9915 sections 13, 16.1 to 16.11, 18.x, 21.4 to 21.25: outline only (16.12, 7.2, 7.3, 8, 9.1, 11.1, 19.4, 21.1 and
   Appendix A were read).
