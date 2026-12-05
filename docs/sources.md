@@ -96,7 +96,7 @@ This table is a map for a later pass: titles and "current" are as the listing pr
 The owner said to take all free sources, so the downloads that the survey above held back were done (or found already
 done by a sibling session):
 
-- **IANA** (`primarysource iana`, files under `D:eference\iana`, CC0 per the importer's notes): `bootp-dhcp-parameters`
+- **IANA** (`primarysource iana`, files under `D:\reference\iana`, CC0 per the importer's notes): `bootp-dhcp-parameters`
   (file updated 2026-02-02), `dhcpv6-parameters` (file updated 2026-09-01) and `arp-parameters` are imported. Read:
   - DHCP message type 53 has **18** values (1 to 8 from RFC 2132, 9 FORCERENEW, 10 to 13 leasequery, 14 and 15 bulk
     leasequery, 16 to 18 active leasequery and TLS).
@@ -111,7 +111,7 @@ done by a sibling session):
     224 to 254 Reserved (Private Use). DHCPv6 has a Processor Architecture registry of 43 records that pxekit needs.
   - Read with `python -c` calling `primarysource.cli.main` or the `primarysource iana` subcommands. This session has no
     `iana_*` MCP tool.
-- **`[MS-DHCPE]` and `[MS-DHCPF]`** are downloaded under `D:eference\openspecs\pages` (116 and 92 pages); `[MS-DHCPM]`
+- **`[MS-DHCPE]` and `[MS-DHCPF]`** are downloaded under `D:\reference\openspecs\pages` (116 and 92 pages); `[MS-DHCPM]`
   (443 pages) is not and is not a wire-format source. `[MS-DHCPE]` was read through `openspecs_read`; its findings are in
   row `dhcp4.interop.windows`. Windows-specific traps the spec itself has: 3.2.5.1 writes the RAS client identifier prefix
   without the trailing space that 3.2.5.2 has; 2.2.8 says option 249 should be used "instead of or in addition to" 121;
