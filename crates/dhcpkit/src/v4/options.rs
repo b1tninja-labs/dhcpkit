@@ -190,8 +190,12 @@ impl Options {
 /// Parse one option area (the options field, `file` or `sname`) into `out`.
 /// Stops at END; PAD is skipped. Used for the encapsulated vendor options of
 /// option 43 too, which share the syntax but carry no magic cookie
-/// (RFC 2132 section 8.4).
-pub(crate) fn parse_area(buf: &[u8], out: &mut Options) -> Result<(), DecodeError> {
+/// (RFC 2132 section 8.4). An option that repeats is concatenated
+/// (RFC 3396).
+///
+/// # Errors
+/// [`DecodeError::OptionTruncated`] when an option's length runs past the buffer.
+pub fn parse_area(buf: &[u8], out: &mut Options) -> Result<(), DecodeError> {
     let mut i = 0;
     while i < buf.len() {
         let c = buf[i];
