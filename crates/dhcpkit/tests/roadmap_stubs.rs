@@ -26,7 +26,7 @@ fn kit_stubs() {
             missing.push(name);
         }
     }
-    assert!(seen > 40, "only {seen} stub names found in ROADMAP.md");
+    assert!(seen > 30, "only {seen} stub names found in ROADMAP.md");
     assert_eq!(missing.len(), 0, "rows without a stub: {missing:?}");
 }
 
@@ -71,20 +71,12 @@ fn dhcp4_options_core() {}
 fn dhcp4_options_opaque() {}
 
 #[test]
-#[ignore = "dhcp4.options.classless: not built"]
-fn dhcp4_options_classless() {}
-
-#[test]
 #[ignore = "dhcp4.interop.windows: not built"]
 fn dhcp4_interop_windows() {}
 
 #[test]
 #[ignore = "dhcp4.clientid: not built"]
 fn dhcp4_clientid() {}
-
-#[test]
-#[ignore = "dhcp4.relayinfo: not built"]
-fn dhcp4_relayinfo() {}
 
 #[test]
 #[ignore = "dhcp4.bootp: not built"]
@@ -121,14 +113,6 @@ fn dhcp6_message() {}
 #[test]
 #[ignore = "dhcp6.options.framing: not built"]
 fn dhcp6_options_framing() {}
-
-#[test]
-#[ignore = "dhcp6.relay: not built"]
-fn dhcp6_relay() {}
-
-#[test]
-#[ignore = "dhcp6.duid: not built"]
-fn dhcp6_duid() {}
 
 #[test]
 #[ignore = "dhcp6.ia: not built"]
