@@ -1,8 +1,6 @@
-//! dhcpkit: a sans-I/O `DHCPv4` and `DHCPv6` codec.
-//!
-//! Nothing in this crate touches a socket, a file or a clock, and it contains no
-//! boot-protocol logic: PXE, `ProxyDHCP` and boot-file selection belong to the
-//! caller. See `PLAN.md` and `ROADMAP.md` for scope, sources and what is built.
+// The crate docs are the README, whose prose names protocols (DHCPv4, ProxyDHCP) that doc_markdown would want in backticks.
+#![allow(clippy::doc_markdown)]
+#![doc = include_str!("../README.md")]
 
 pub mod error;
 pub mod v4;

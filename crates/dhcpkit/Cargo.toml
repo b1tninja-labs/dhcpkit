@@ -4,9 +4,13 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-description = "dhcpkit: a Rust crate"
-readme = "../../README.md"
-publish = false # remove once the name is confirmed free: python names.py --crates dhcpkit
+description = "Sans-I/O DHCPv4 and DHCPv6 codec: messages, options, relay framing, DUIDs; no I/O, no unsafe, no dependencies"
+readme = "README.md"
+repository = "https://github.com/b1tninja-labs/dhcpkit"
+keywords = ["dhcp", "dhcpv6", "bootp", "network", "codec"]
+categories = ["network-programming", "parser-implementations"]
+include = ["src/**", "README.md", "LICENSE", "Cargo.toml"]
+publish = false # removed at publish time by the publishing manager; the name check is owner decision D6
 
 [lints]
 workspace = true
