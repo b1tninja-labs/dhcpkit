@@ -49,7 +49,7 @@ Corrections found while writing this matrix, all recorded in `docs/rfc-map.md`:
 | [open] | `src.recheck`: re-read every RFC section the rows below cite, through `rfc_read`, and record the date; in particular the sections this pass confirmed only by outline (RFC 2131 4.3.x, RFC 2132 9.x, RFC 5970 3.x) and the pxekit-inherited claims (M0) | `docs/rfc-map.md` "Not re-read" | `crates/dhcpkit/tests/roadmap_stubs.rs::src_recheck` (stub) |
 | [open] | `src.iana`: read the IANA DHCP and DHCPv6 parameter registries raw (option numbers, message types, status codes, DUID types) and record the revision date; **no table of option names is built from memory or from an RFC alone** (M0) | RFC 9915 7.3, 7.4 and 24 point at the registries (primarysource); IANA registry (not read) | `crates/dhcpkit/tests/roadmap_stubs.rs::src_iana` (stub) |
 | [open] | `kit.stubs`: `crates/dhcpkit/tests/roadmap_stubs.rs` holds one `#[ignore]` test per row of this table, named as the Test column says; a row that has no stub fails `projecthub sync --check` (M0) | `AGENTS.md` invariants | `crates/dhcpkit/tests/roadmap_stubs.rs` itself (self-checking) |
-| [open] | `kit.seam.design`: the extension seam is designed against the real call sites in `pxekit-dhcp` (`v4::server` use of `pxe`, `v6` use of `Arch` and `Ndi`) and written down as a decision record in `docs/` before any code moves; it names the hook points, who owns the reply under construction and how a proxy server takes over addressing (M0) | `PLAN.md` "The extension seam"; `D:\code\pxekit\crates\pxekit-dhcp\src` | `docs/seam.md` exists and names each `pxe` reference; reviewed by the pxekit owner (document row, no test) |
+| [open] | `kit.seam.design`: the extension seam is designed against the real call sites in `pxekit-dhcp` (`v4::server` use of `pxe`, `v6` use of `Arch` and `Ndi`) and written down as a decision record in `docs/` before any code moves; it names the hook points, who owns the reply under construction and how a proxy server takes over addressing (M0) | `PLAN.md` "The extension seam"; `D:\code\pxekit\crates\pxekit-dhcp\src` | `docs/seam.md` exists and names each `pxe` reference, starting from the findings recorded under decision D3 below; reviewed by the pxekit owner (document row, no test) |
 | [open] | `dhcp4.header`: the fixed BOOTP-format header (op, htype, hlen, hops, xid, secs, flags, ciaddr, yiaddr, siaddr, giaddr, chaddr, sname, file) decodes and encodes byte-exactly; hlen above the chaddr capacity and short datagrams are errors; the magic cookie is checked after the header (M1) | RFC 2131 2, 3 (primarysource); RFC 951 3 (inherited) | `crates/dhcpkit/tests/roadmap_stubs.rs::dhcp4_header` (stub) |
 | [open] | `dhcp4.options.codec`: the options area after the cookie: pad, end, code/length/value entries; a missing cookie, a missing end, a length running past the buffer and trailing bytes after end are distinct errors; unknown options kept as raw bytes in wire order (M1) | RFC 2132 2, 3.1, 3.2 (primarysource) | `crates/dhcpkit/tests/roadmap_stubs.rs::dhcp4_options_codec` (stub) |
 | [open] | `dhcp4.options.overload`: when option 52 names `file`, `sname` or both, those fields are parsed as option areas and rendered the same way; no recursion beyond one level (M1) | RFC 2132 9.3 (primarysource) | `crates/dhcpkit/tests/roadmap_stubs.rs::dhcp4_options_overload` (stub) |
@@ -75,10 +75,10 @@ Corrections found while writing this matrix, all recorded in `docs/rfc-map.md`:
 | [open] | `dhcp6.oro`: the Option Request option is parsed and honoured: options are sent only where the requesting rules allow (M3) | RFC 9915 21.7 (primarysource; outline-checked) | `crates/dhcpkit/tests/roadmap_stubs.rs::dhcp6_oro` (stub) |
 | [open] | `dhcp6.vendor`: User Class, Vendor Class and Vendor-specific Information options are carried as enterprise-number plus opaque data; `dhcpkit` does not interpret `PXEClient` or `HTTPClient` strings (M3) | RFC 9915 21.15, 21.16, 21.17 (primarysource; outline-checked) | `crates/dhcpkit/tests/roadmap_stubs.rs::dhcp6_vendor` (stub) |
 | [open] | `dhcp6.obsolete`: IA_TA, Server Unicast and the UseMulticast status are decoded as legacy or unknown data when a peer sends them, never produced, never relied on; a server never replies to a message in a way that needs them (M3) | RFC 9915 Appendix A (primarysource, read 2026-12-05) | `crates/dhcpkit/tests/roadmap_stubs.rs::dhcp6_obsolete` (stub) |
-| [open] | `dhcp6.bootopts`: Boot File URL, Boot File Parameters, Client System Architecture Type and Client Network Interface Identifier (RFC 5970 3.1 to 3.4) codecs. **Placement is owner decision D2**: here as generic framing with opaque architecture values, or left in pxekit (M3) | RFC 5970 3.1 to 3.4, 4, 5 (primarysource; outline-checked) | `crates/dhcpkit/tests/roadmap_stubs.rs::dhcp6_bootopts` (stub) |
+| [open] | `dhcp6.bootopts`: Boot File URL, Boot File Parameters, Client System Architecture Type and Client Network Interface Identifier (RFC 5970 3.1 to 3.4) codecs. **Decided D2**: dhcpkit carries the four codecs as generic framing; architecture types are a plain list of `u16` (RFC 5970 3.3 says the option mirrors RFC 4578 2.1, even length greater than zero, most preferred first), the network interface identifier is its raw bytes, and pxekit supplies `Arch` and `Ndi` names on top (M3) | RFC 5970 3.1 to 3.4, 4, 5 (primarysource; outline-checked) | `crates/dhcpkit/tests/roadmap_stubs.rs::dhcp6_bootopts` (stub) |
 | [open] | `dhcp6.validate`: per-message validation: which options a server requires or rejects in Solicit, Request, Confirm, Renew, Rebind, Release, Decline, Information-request (for example a Server Identifier that is not ours, or an IA option in an Information-request, is a discard); invalid messages return a decision, not a panic (M4) | RFC 9915 16.1 to 16.14 (primarysource; 16.12 read 2026-12-05) | `crates/dhcpkit/tests/roadmap_stubs.rs::dhcp6_validate` (stub) |
 | [open] | `dhcp6.exchange.stateless`: Information-request and Reply, the default for a server that hands out no addresses (M4) | RFC 9915 5, 6.1, 16.12, 18 (primarysource; outline-checked) | `crates/dhcpkit/tests/roadmap_stubs.rs::dhcp6_exchange_stateless` (stub) |
-| [open] | `dhcp6.exchange.stateful`: Solicit, Advertise, Request, Confirm, Renew, Rebind, Release, Decline and Reply with IA_NA and IA_PD against an in-memory pool; **built only if a consumer needs it (owner decision D4)**; rapid commit is a separate decision inside it (M4) | RFC 9915 5, 6.2, 6.3, 13, 18.3, 21.14 (primarysource; outline-checked); erratum 8821 (editorial, 18.2.7) noted | `crates/dhcpkit/tests/roadmap_stubs.rs::dhcp6_exchange_stateful` (stub) |
+| [open] | `dhcp6.exchange.stateful`: Solicit, Advertise, Request, Confirm, Renew, Rebind, Release, Decline and Reply with IA_NA and IA_PD against an in-memory pool; **built only if a consumer needs it (decided D4: not now)**; rapid commit is a separate decision inside it (M4) | RFC 9915 5, 6.2, 6.3, 13, 18.3, 21.14 (primarysource; outline-checked); erratum 8821 (editorial, 18.2.7) noted | `crates/dhcpkit/tests/roadmap_stubs.rs::dhcp6_exchange_stateful` (stub) |
 | [open] | `dhcp6.relay.server`: the server unwraps nested Relay-forward messages, answers the inner message, and wraps the Reply in matching Relay-reply messages, echoing the relay-added options the relay asked to have echoed; the link-address of the innermost relay selects the link (M4) | RFC 9915 13.1, 19.1 to 19.4 (primarysource; 19.4 read 2026-12-05) | `crates/dhcpkit/tests/roadmap_stubs.rs::dhcp6_relay_server` (stub) |
 | [open] | `dhcp6.ports`: constants for UDP 546 (client) and 547 (server and relay) and the multicast addresses of 7.1 as data; the library never binds; the Relay Source Port option (RFC 8357) is noted and not implemented (M4) | RFC 9915 7.1, 7.2 (primarysource, 7.2 read 2026-12-05) | `crates/dhcpkit/tests/roadmap_stubs.rs::dhcp6_ports` (stub) |
 | [open] | `kit.hostile.truncate`: every parser given every prefix of a valid input returns an error or a shorter reading, never a panic (M1; extended to v6 at M3) | hostile-input stance, `PLAN.md` | `crates/dhcpkit/tests/roadmap_stubs.rs::kit_hostile_truncate` (stub) |
@@ -98,25 +98,52 @@ The crate for every row is `dhcpkit` (modules `v4`, `v6`, `ext`); rows `mig.*` a
 
 ## Owner decisions
 
-- **D1, crate split.** One crate `dhcpkit` with modules `v4` and `v6` (recommended: no dependencies, one version), or
-  `dhcpkit-v4`, `dhcpkit-v6` and a facade. Decide before M1; changing later is a breaking move for pxekit.
-- **D2, RFC 5970 placement.** The DHCPv6 boot options are generic framing but exist for network boot. Recommended:
-  `dhcpkit` carries the four codecs with architecture values as plain `u16`, and pxekit supplies the names; the other
-  choice leaves them in pxekit and costs the DHCPv6 server core its boot options.
-- **D3, the seam shape.** Trait with default methods (recommended), closures in the config, or a fork-and-patch of the
-  server state. Decided at `kit.seam.design` with the pxekit owner, because pxekit's proxy mode (UDP 4011, no lease) is
-  the hard case.
-- **D4, stateful DHCPv6.** Build `dhcp6.exchange.stateful` or stop at stateless. Recommended: stateless only until a
-  consumer asks, which is what `pxekit-dhcp` does today (it answers an IA_NA with `NoAddrsAvail`).
-- **D5, DHCP clients.** Whether `dhcpkit` ever carries client state machines (for simulated clients in tests, which
-  pxekit currently builds itself). Recommended: no in v1.
-- **D6, name check and publication.** `publish = false` stays until `python names.py --crates dhcpkit`; decide license
-  and crate name together.
-- **D7, migration gate strictness.** Is `srv.simclient` passing enough, or must the Hyper-V lab rows (`hv.gen1.legacy`,
-  `hv.gen2.pxe`, `hv.gen2.http`) have run once on the owner's host? Recommended: simulated end-to-end only; the lab
-  rows are run after the migration as a regression check.
-- **D8, history.** Move `pxekit-dhcp`'s code as a fresh copy with the origin commit named in the message (recommended,
-  simplest), or rewrite history with `git filter-repo` so blame survives. The second needs the pxekit agents to be idle
-  and a clean checkout.
-- **D9, how to read pxekit-dhcp meanwhile.** It is still being edited. Recommended: M1 to M4 are written against the
-  RFCs, and `pxekit-dhcp` is read only for the call sites at `kit.seam.design` and at `mig.freeze`.
+Recorded 2026-12-05 after reading `pxekit-dhcp`'s `v4/server.rs`, `v6/message.rs`, `v6/server.rs`, how the other pxekit
+crates use it, and RFC 5970 3.3. They are the planner's decisions with the reasoning shown; each stands until the owner
+overturns it, and none touches code.
+
+- **D1, crate split. DECIDED: one crate `dhcpkit`, modules `v4`, `v6`, `ext`, no dependencies.** The two protocols share
+  no wire format, but they share the hostile-input harness, the seam and the version, and `pxekit-dhcp` is one crate
+  today. Splitting later is a mechanical move behind re-exports; merging later is not.
+- **D2, RFC 5970 placement. DECIDED: dhcpkit.** RFC 5970 3.3 says option 61 "provides parity" with RFC 4578 2.1 and is
+  an even-length list of 16-bit values; the other three options are a URL, a list of length-prefixed strings and a
+  network interface identifier. None needs PXE knowledge. `pxekit-dhcp` today reaches into `pxe` for `Arch`, `Ndi`,
+  `encode_arch_list` and `parse_arch_list` from `v6::message`, which is the coupling the split must remove: dhcpkit
+  exposes `Vec<u16>` and raw bytes, pxekit wraps them in `Arch` and `Ndi`.
+- **D3, the seam. DECIDED: the core has two generic modes and a policy trait; PXE lives entirely in the trait
+  implementation.** Findings from `pxekit-dhcp` that fix the design:
+  - `Mode::{Full(PoolConfig), Proxy(ProxyConfig)}` mixes a generic distinction (assign addresses, or answer
+    information only with no lease) with PXE policy (`answer_http`, `menu`). The generic part becomes the core's
+    `Leasing` and `InfoOnly` modes; the policy part leaves.
+  - `Received.local_port` and `Datagram.src_port` already carry the port as data, so answering from UDP 4011 needs no
+    PXE type in the core: the caller says which ports the server listens on.
+  - `ServerConfig.boot: BootTable` (architecture to file or URL) and the `ClientKind` classification are PXE policy and
+    move out; the core keeps only `next_server` and a boot file name (`dhcp4.boot-fields`).
+  - The hooks are three methods with do-nothing defaults: `classify(&Message) -> Option<Class>` (None means do not
+    answer), `decorate(&Class, &mut ReplyBuilder)` (add or replace options and boot fields) and `info_only_policy`
+    (whether a DISCOVER in `InfoOnly` mode is answered, and with what). `Class` is an associated type chosen by the
+    implementer, so `dhcpkit` never names a PXE type.
+  - The test of the design is `kit.seam`: a second implementation with no boot logic must work without changing the
+    core.
+- **D4, stateful DHCPv6. DECIDED: stateless only for now.** `pxekit-dhcp` answers an IA_NA with `NoAddrsAvail`, no
+  consumer needs more, and RFC 9915 obsoleted IA_TA and Server Unicast, so the stateful surface is smaller than it
+  was but still a lease database. `dhcp6.exchange.stateful` stays `[open]` and unscheduled.
+- **D5, DHCP clients. DECIDED: none in v1.** pxekit's simulated clients build their own packets from fixtures; a
+  library client would need retransmission timers (RFC 9915 7.6, 15), which means a clock, which the library does not
+  have.
+- **D6, name and publication. DECIDED: `publish = false` stays; Apache-2.0 as scaffolded.** Run
+  `python names.py --crates dhcpkit` only when the owner wants to publish; the script is not in this repository and
+  the check goes to the network, so it was not run here.
+- **D7, migration gate. DECIDED: simulated end-to-end is enough** (`srv.simclient` `[ok]`). The Hyper-V rows
+  (`hv.gen1.legacy`, `hv.gen2.pxe`, `hv.gen2.http`) need the owner's host and may not exist for a long time; they are a
+  regression check after the migration, not a precondition.
+- **D8, history. DECIDED: fresh copy, origin commit named in the message.** Rewriting history needs every pxekit agent
+  idle and a clean checkout, and gives blame on code that is about to be reshaped around the seam anyway.
+- **D9, reading pxekit-dhcp meanwhile. DECIDED: yes.** M1 to M4 are written from the RFCs; `pxekit-dhcp` is read only
+  at `kit.seam.design` and at `mig.freeze`, so dhcpkit does not inherit unverified claims from its README (items 1 to
+  11 there, most of which are PXE and stay in pxekit).
+
+What the other pxekit crates import from `pxekit-dhcp` (counted by a grep of `pxekit_dhcp::` over
+`D:\code\pxekit\crates`, 2026-12-05): `v4::{Server, ServerConfig, Mode, ProxyConfig, MenuConfig, Received, MessageType, Op,
+code, PROXY_PORT, MIN_PACKET}`, `v6` items, and `pxe::{Arch, BootItem, PxeVendorOptions, discovery}`. `mig.pxekit-depends`
+keeps those names resolving, by re-export where the type moved.
