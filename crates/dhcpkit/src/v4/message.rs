@@ -343,11 +343,13 @@ impl Message {
         &self.chaddr[..usize::from(self.hlen.min(16))]
     }
 
-    /// The identity used to key a client: option 61 if present, otherwise
-    /// `htype` followed by the hardware address (RFC 2131 section 2.1).
+    /// The identity used to key a client: option 61 if present and at least 2
+    /// octets long (RFC 2132 section 9.14), otherwise `htype` followed by the
+    /// hardware address (RFC 2131 section 2.1). A shorter option 61 is not an
+    /// identifier, and keying on it would give unrelated clients one lease.
     #[must_use]
     pub fn client_key(&self) -> Vec<u8> {
-        if let Some(id) = self.options.get(code::CLIENT_ID) {
+        if let Some(id) = self.options.get(code::CLIENT_ID).filter(|id| id.len() >= 2) {
             let mut k = vec![1];
             k.extend_from_slice(id);
             k
@@ -535,6 +537,19 @@ mod tests {
         m.file.clear();
         m.sname = vec![b'a'; 64];
         assert_eq!(m.encode(576), Err(EncodeError::FieldTooLong("sname")));
+    }
+
+    #[test]
+    fn client_key_ignores_a_client_identifier_under_two_octets() {
+        // RFC 2132 section 9.14: the minimum length is 2.
+        let mut m = Message::decode(&discover_bytes()).unwrap();
+        let by_mac = m.client_key();
+        for short in [&[][..], &[7][..]] {
+            m.options.set(code::CLIENT_ID, short.to_vec());
+            assert_eq!(m.client_key(), by_mac, "{short:?}");
+        }
+        m.options.set(code::CLIENT_ID, [1, 9]);
+        assert_ne!(m.client_key(), by_mac);
     }
 
     #[test]

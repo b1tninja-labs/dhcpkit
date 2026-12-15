@@ -28,7 +28,7 @@ Sources outside the RFC series are in [sources.md](sources.md).
 | **RFC 9915** | DHCPv6 | **Internet Standard (STD 102), current; obsoletes RFC 8415** | 2026-01 | 1 verified: 8821, editorial, 18.2.7 | the DHCPv6 base; 7.2 to 7.7, 8, 9, 11, 13, 16, 18, 19, 21; Appendix A (changes from RFC 8415) |
 | RFC 8415 | DHCPv6 | Proposed Standard, **OBSOLETE, obsoleted by RFC 9915**; obsoleted RFC 3315, 3633, 3736, 4242, 7083, 7283, 7550 | 2018-11 | 1 verified | cited by the brief that started pxekit; **do not cite** |
 | RFC 5970 | DHCPv6 Options for Network Boot | Proposed Standard, current | 2010-09 | none | `dhcp6.bootopts`: boot file URL (3.1), parameters (3.2), client architecture type (3.3), network interface identifier (3.4), 4 appearance, 5 download protocol |
-| RFC 3646 | DNS Configuration options for DHCPv6 | Proposed Standard, current | 2003-12 | none | status read; DNS servers and search list options; not a v1 row (the options pass through as unknown data) |
+| RFC 3646 | DNS Configuration options for DHCPv6 | Proposed Standard, current | 2003-12 | none | DNS servers and search list options (`dhcp6.options.dns`; 3, 4 and 5 read) |
 | RFC 4578 | DHCP Options for the Intel PXE | Informational, current | 2006-11 | 1 verified: 4624 (technical, 2.1) | **pxekit's**; named here only because the boundary table refers to it |
 
 ## What changed from what pxekit's map says

@@ -26,7 +26,17 @@ fn kit_stubs() {
             missing.push(name);
         }
     }
-    assert!(seen > 30, "only {seen} stub names found in ROADMAP.md");
+    assert!(seen > 0, "no stub names found in ROADMAP.md");
+    for part in roadmap.split("`crates/dhcpkit/tests/").skip(1) {
+        let file = part.split('`').next().unwrap_or_default();
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests")
+            .join(file);
+        assert!(
+            file.contains("::") || path.is_file(),
+            "ROADMAP.md names a missing test file: {file}"
+        );
+    }
     assert_eq!(missing.len(), 0, "rows without a stub: {missing:?}");
 }
 
@@ -43,40 +53,12 @@ fn src_openspecs() {}
 fn src_iana() {}
 
 #[test]
-#[ignore = "dhcp4.header: not built"]
-fn dhcp4_header() {}
-
-#[test]
-#[ignore = "dhcp4.options.codec: not built"]
-fn dhcp4_options_codec() {}
-
-#[test]
-#[ignore = "dhcp4.options.overload: not built"]
-fn dhcp4_options_overload() {}
-
-#[test]
-#[ignore = "dhcp4.options.long: not built"]
-fn dhcp4_options_long() {}
-
-#[test]
-#[ignore = "dhcp4.msgtype: not built"]
-fn dhcp4_msgtype() {}
-
-#[test]
 #[ignore = "dhcp4.options.core: not built"]
 fn dhcp4_options_core() {}
 
 #[test]
-#[ignore = "dhcp4.options.opaque: not built"]
-fn dhcp4_options_opaque() {}
-
-#[test]
 #[ignore = "dhcp4.interop.windows: not built"]
 fn dhcp4_interop_windows() {}
-
-#[test]
-#[ignore = "dhcp4.clientid: not built"]
-fn dhcp4_clientid() {}
 
 #[test]
 #[ignore = "dhcp4.bootp: not built"]
@@ -87,10 +69,6 @@ fn dhcp4_bootp() {}
 fn dhcp4_server_fsm() {}
 
 #[test]
-#[ignore = "dhcp4.lease.pool: not built"]
-fn dhcp4_lease_pool() {}
-
-#[test]
 #[ignore = "dhcp4.reply.addressing: not built"]
 fn dhcp4_reply_addressing() {}
 
@@ -99,48 +77,12 @@ fn dhcp4_reply_addressing() {}
 fn dhcp4_relay() {}
 
 #[test]
-#[ignore = "dhcp4.boot-fields: not built"]
-fn dhcp4_boot_fields() {}
-
-#[test]
 #[ignore = "kit.seam: not built"]
 fn kit_seam() {}
 
 #[test]
-#[ignore = "dhcp6.message: not built"]
-fn dhcp6_message() {}
-
-#[test]
-#[ignore = "dhcp6.options.framing: not built"]
-fn dhcp6_options_framing() {}
-
-#[test]
-#[ignore = "dhcp6.ia: not built"]
-fn dhcp6_ia() {}
-
-#[test]
-#[ignore = "dhcp6.status: not built"]
-fn dhcp6_status() {}
-
-#[test]
-#[ignore = "dhcp6.oro: not built"]
-fn dhcp6_oro() {}
-
-#[test]
-#[ignore = "dhcp6.options.dns: not built"]
-fn dhcp6_options_dns() {}
-
-#[test]
-#[ignore = "dhcp6.vendor: not built"]
-fn dhcp6_vendor() {}
-
-#[test]
 #[ignore = "dhcp6.obsolete: not built"]
 fn dhcp6_obsolete() {}
-
-#[test]
-#[ignore = "dhcp6.bootopts: not built"]
-fn dhcp6_bootopts() {}
 
 #[test]
 #[ignore = "dhcp6.validate: not built"]
@@ -157,10 +99,6 @@ fn dhcp6_exchange_stateful() {}
 #[test]
 #[ignore = "dhcp6.relay.server: not built"]
 fn dhcp6_relay_server() {}
-
-#[test]
-#[ignore = "dhcp6.ports: not built"]
-fn dhcp6_ports() {}
 
 #[test]
 #[ignore = "kit.hostile.truncate: not built"]

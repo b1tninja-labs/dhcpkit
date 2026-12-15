@@ -26,3 +26,6 @@ Semantic Versioning once 1.0 is released (0.x may change at any minor version).
   (`EncodeError::TooLarge` instead).
 - A final option 82 stays whole at the end of the options field while other options overload, so `echo_into`
   now echoes it there.
+- Typed DHCPv4 options with strict length checks, client identifier handling, generic boot fields and an offer/commit lease pool.
+- DHCPv6: IA_PD and IA Prefix, IA discard rules, status codes, raw message types, Option Request, vendor options, DNS options, boot options and port constants.
+- Changed: `Message::client_key` ignores a client identifier shorter than 2 octets and keys on the hardware address.
