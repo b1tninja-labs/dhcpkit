@@ -93,20 +93,8 @@ fn dhcp6_exchange_stateful() {}
 fn dhcp6_relay_server() {}
 
 #[test]
-#[ignore = "kit.hostile.truncate: not built"]
-fn kit_hostile_truncate() {}
-
-#[test]
-#[ignore = "kit.hostile.alloc: not built"]
-fn kit_hostile_alloc() {}
-
-#[test]
 #[ignore = "kit.hostile.noio: not built"]
 fn kit_hostile_noio() {}
-
-#[test]
-#[ignore = "kit.hostile.fuzz: not built"]
-fn kit_hostile_fuzz() {}
 
 #[test]
 #[ignore = "kit.hostile.amplify: not built"]
