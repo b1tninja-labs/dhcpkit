@@ -69,10 +69,6 @@ fn dhcp4_bootp() {}
 fn dhcp4_server_fsm() {}
 
 #[test]
-#[ignore = "dhcp4.reply.addressing: not built"]
-fn dhcp4_reply_addressing() {}
-
-#[test]
 #[ignore = "dhcp4.relay: not built"]
 fn dhcp4_relay() {}
 
@@ -83,10 +79,6 @@ fn kit_seam() {}
 #[test]
 #[ignore = "dhcp6.obsolete: not built"]
 fn dhcp6_obsolete() {}
-
-#[test]
-#[ignore = "dhcp6.validate: not built"]
-fn dhcp6_validate() {}
 
 #[test]
 #[ignore = "dhcp6.exchange.stateless: not built"]
