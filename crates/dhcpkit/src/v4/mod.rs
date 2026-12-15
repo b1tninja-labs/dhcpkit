@@ -9,6 +9,7 @@ mod message;
 pub mod msft;
 pub mod options;
 pub mod relay_info;
+pub mod typed;
 
 pub use lease::Leases;
 pub use message::{FIXED_LEN, HEADER_LEN, MAGIC_COOKIE, MIN_PACKET, Message, MessageType, Op};

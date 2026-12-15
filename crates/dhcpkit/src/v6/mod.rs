@@ -2,6 +2,7 @@
 
 pub mod duid;
 mod message;
+pub mod opts;
 pub mod relay;
 
 pub use message::{
