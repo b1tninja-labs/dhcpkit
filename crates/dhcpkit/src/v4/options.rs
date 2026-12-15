@@ -1,6 +1,7 @@
 //! `DHCPv4` option storage, parsing and packing (RFC 2132, RFC 3396).
 
 use std::collections::VecDeque;
+use std::fmt;
 use std::net::Ipv4Addr;
 
 use crate::error::{DecodeError, EncodeError};
@@ -218,6 +219,87 @@ pub fn parse_area(buf: &[u8], out: &mut Options) -> Result<(), DecodeError> {
     Ok(())
 }
 
+/// One of the three fields of a message that can hold options.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OptionField {
+    /// The options field, after the magic cookie.
+    Options,
+    /// The `file` field, when option 52 says it holds options.
+    File,
+    /// The `sname` field, when option 52 says it holds options.
+    Sname,
+}
+
+/// Why [`Message::decode_strict`](super::Message::decode_strict) refused a datagram. The RFCs do not name these errors; telling them apart is a choice of this crate.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum StrictError {
+    /// [`Message::decode`](super::Message::decode) refused it, for example because an option length runs past its field ([`DecodeError::OptionTruncated`]).
+    Decode(DecodeError),
+    /// The octets after the BOOTP header are not the magic cookie.
+    MissingCookie,
+    /// The field has no end option (RFC 2131 section 4.1).
+    MissingEnd(OptionField),
+    /// An octet other than pad follows the end option (RFC 2132 section 3.2).
+    TrailingData(OptionField),
+    /// Option 52 inside `file` or `sname`: only one level of overload is accepted.
+    NestedOverload(OptionField),
+    /// A DHCPNAK uses `file` or `sname` for options (RFC 2131 table 3).
+    OverloadInNak,
+}
+
+impl fmt::Display for StrictError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Decode(e) => e.fmt(f),
+            Self::MissingCookie => write!(f, "missing magic cookie"),
+            Self::MissingEnd(w) => write!(f, "no end option in the {w:?} field"),
+            Self::TrailingData(w) => write!(f, "data after the end option in the {w:?} field"),
+            Self::NestedOverload(w) => write!(f, "option overload inside the {w:?} field"),
+            Self::OverloadInNak => write!(f, "option overload in a DHCPNAK"),
+        }
+    }
+}
+
+impl std::error::Error for StrictError {}
+
+impl From<DecodeError> for StrictError {
+    fn from(e: DecodeError) -> Self {
+        Self::Decode(e)
+    }
+}
+
+/// Check the framing of one option field: every option inside it, an end option, only pad after that.
+pub(crate) fn check_area(buf: &[u8], field: OptionField) -> Result<(), StrictError> {
+    let mut i = 0;
+    while i < buf.len() {
+        let c = buf[i];
+        i += 1;
+        match c {
+            code::PAD => {}
+            code::END => {
+                return if buf[i..].iter().all(|&b| b == code::PAD) {
+                    Ok(())
+                } else {
+                    Err(StrictError::TrailingData(field))
+                };
+            }
+            _ => {
+                let truncated = DecodeError::OptionTruncated(c.into());
+                let len = usize::from(*buf.get(i).ok_or_else(|| truncated.clone())?);
+                i += 1 + len;
+                if i > buf.len() {
+                    return Err(truncated.into());
+                }
+                if c == code::OVERLOAD && field != OptionField::Options {
+                    return Err(StrictError::NestedOverload(field));
+                }
+            }
+        }
+    }
+    Err(StrictError::MissingEnd(field))
+}
+
 /// Which of `file` / `sname` hold options.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Overload {
@@ -293,9 +375,52 @@ pub(crate) struct Packed {
     pub sname: Option<Vec<u8>>,
 }
 
+/// Relay Agent Information (RFC 3046), which stays in the options field.
+const RELAY_AGENT_INFO: u8 = 82;
+
+/// The three areas filled from `q`, or `None` when something is left over.
+fn spill(
+    mut q: Queue<'_>,
+    main_cap: usize,
+    file_free: bool,
+    sname_free: bool,
+) -> Option<[Vec<u8>; 3]> {
+    let [mut main, mut file, mut sname] = [Vec::new(), Vec::new(), Vec::new()];
+    fill(&mut main, main_cap, &mut q);
+    if file_free {
+        fill(&mut file, 127, &mut q);
+    }
+    if sname_free {
+        fill(&mut sname, 63, &mut q);
+    }
+    q.is_empty().then_some([main, file, sname])
+}
+
+/// [`spill`] with room held back at the end of the options field for a final option 82, which
+/// must not move to `file` or `sname` (RFC 3046 section 2.2). `None` when the last option is not
+/// a whole option 82 or it cannot be done; the caller then packs in plain order.
+fn spill_keeping_tail(
+    opts: &Options,
+    main_cap: usize,
+    file_free: bool,
+    sname_free: bool,
+) -> Option<[Vec<u8>; 3]> {
+    let mut q = queue_options(opts);
+    let (c, data) = q.pop_back()?;
+    // A piece of a split option is not a whole copy.
+    if c != RELAY_AGENT_INFO || opts.get(c)?.len() != data.len() {
+        return None;
+    }
+    let room = main_cap.checked_sub(2 + data.len())?;
+    let [mut main, file, sname] = spill(q, room, file_free, sname_free)?;
+    fill(&mut main, main_cap, &mut VecDeque::from([(c, data)]));
+    Some([main, file, sname])
+}
+
 /// Pack `opts` into the options field (capacity `main_cap`, including the
 /// END octet) and, if that overflows, into `file` (127 usable octets) and
-/// `sname` (63) with an option 52 announcing which were used.
+/// `sname` (63) with an option 52 announcing which were used. A final option
+/// 82 is kept whole at the end of the options field when that is possible.
 pub(crate) fn pack(
     opts: &Options,
     main_cap: usize,
@@ -319,20 +444,9 @@ pub(crate) fn pack(
     }
     // Start again with room for the overload option (3 octets).
     let usable = usable.checked_sub(3).ok_or(EncodeError::TooLarge)?;
-    let mut q = queue_options(opts);
-    let mut main = Vec::new();
-    fill(&mut main, usable, &mut q);
-    let mut file = Vec::new();
-    if file_free {
-        fill(&mut file, 127, &mut q);
-    }
-    let mut sname = Vec::new();
-    if sname_free {
-        fill(&mut sname, 63, &mut q);
-    }
-    if !q.is_empty() {
-        return Err(EncodeError::TooLarge);
-    }
+    let [main, file, sname] = spill_keeping_tail(opts, usable, file_free, sname_free)
+        .or_else(|| spill(queue_options(opts), usable, file_free, sname_free))
+        .ok_or(EncodeError::TooLarge)?;
     let ov = match (!file.is_empty(), !sname.is_empty()) {
         (true, true) => 3,
         (true, false) => 1,

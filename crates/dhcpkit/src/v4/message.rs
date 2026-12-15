@@ -3,7 +3,9 @@
 
 use std::net::Ipv4Addr;
 
-use super::options::{Options, Overload, code, pack, parse_area};
+use super::options::{
+    OptionField, Options, Overload, StrictError, check_area, code, pack, parse_area,
+};
 use crate::error::{DecodeError, EncodeError};
 
 /// Octets of the fixed BOOTP header (RFC 2131 figure 1, without options).
@@ -229,15 +231,61 @@ impl Message {
         Ok(m)
     }
 
+    /// [`Message::decode`], then refuse framing that `decode` tolerates: a
+    /// missing magic cookie, a field without an end option, anything but pad
+    /// after it, option 52 inside `file` or `sname`, and overload in a
+    /// DHCPNAK.
+    ///
+    /// # Errors
+    /// Returns a [`StrictError`] naming the first fault found.
+    pub fn decode_strict(buf: &[u8]) -> Result<Self, StrictError> {
+        let m = Self::decode(buf)?;
+        if !m.has_cookie {
+            return Err(StrictError::MissingCookie);
+        }
+        let area = &buf[FIXED_LEN..];
+        check_area(area, OptionField::Options)?;
+        // `decode` removes option 52, so read it again from the options field.
+        let mut main = Options::new();
+        parse_area(area, &mut main)?;
+        let Some(v) = main.get_u8(code::OVERLOAD) else {
+            return Ok(m);
+        };
+        let ov = Overload::from_u8(v)?;
+        if ov.uses_file() {
+            check_area(&buf[108..236], OptionField::File)?;
+        }
+        if ov.uses_sname() {
+            check_area(&buf[44..108], OptionField::Sname)?;
+        }
+        if m.message_type() == Some(MessageType::Nak) {
+            return Err(StrictError::OverloadInNak);
+        }
+        Ok(m)
+    }
+
+    /// Whether a received datagram reaches the 300-octet BOOTP minimum, the
+    /// check RFC 1542 section 2.1 says SHOULD be made. Larger messages pass.
+    /// [`Message::decode`] does not apply it, so the caller decides.
+    #[must_use]
+    pub fn meets_bootp_minimum(datagram: &[u8]) -> bool {
+        datagram.len() >= MIN_PACKET
+    }
+
     /// Encode into a datagram payload no larger than `max_len` (clamped to
     /// at least 300 octets). Long options are split (RFC 3396) and, when the
     /// options field overflows, spilled into `file` / `sname` with an
-    /// overload option. The result is zero padded to 300 octets.
+    /// overload option; a DHCPNAK never uses them (RFC 2131 table 3). The
+    /// result is zero padded to 300 octets.
     ///
     /// # Errors
     /// [`EncodeError::TooLarge`] when the options cannot fit, or
-    /// [`EncodeError::FieldTooLong`] for an oversized `file` / `sname`.
+    /// [`EncodeError::FieldTooLong`] for an oversized `file` / `sname` or an
+    /// `hlen` over 16.
     pub fn encode(&self, max_len: usize) -> Result<Vec<u8>, EncodeError> {
+        if self.hlen > 16 {
+            return Err(EncodeError::FieldTooLong("hlen"));
+        }
         if self.sname.len() > 63 {
             return Err(EncodeError::FieldTooLong("sname"));
         }
@@ -245,11 +293,12 @@ impl Message {
             return Err(EncodeError::FieldTooLong("file"));
         }
         let max_len = max_len.max(MIN_PACKET);
+        let may_spill = self.message_type() != Some(MessageType::Nak);
         let packed = pack(
             &self.options,
             max_len - FIXED_LEN,
-            self.file.is_empty(),
-            self.sname.is_empty(),
+            may_spill && self.file.is_empty(),
+            may_spill && self.sname.is_empty(),
         )?;
         let mut out = Vec::with_capacity(MIN_PACKET.max(FIXED_LEN + packed.options.len()));
         out.extend_from_slice(&[self.op.to_u8(), self.htype, self.hlen, self.hops]);
@@ -452,7 +501,7 @@ mod tests {
         m.yiaddr = Ipv4Addr::new(10, 0, 0, 5);
         m.siaddr = Ipv4Addr::new(10, 0, 0, 1);
         m.chaddr[..6].copy_from_slice(&[1, 2, 3, 4, 5, 6]);
-        m.file = b"pxelinux.0".to_vec();
+        m.file = b"boot.img".to_vec();
         m.sname = b"tftp".to_vec();
         m.options.set(code::MESSAGE_TYPE, [2]);
         m.options.set(code::SERVER_ID, [10, 0, 0, 1]);

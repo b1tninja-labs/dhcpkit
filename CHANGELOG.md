@@ -17,3 +17,12 @@ Semantic Versioning once 1.0 is released (0.x may change at any minor version).
   relay-reply framing with an iterative depth-capped unwrap and link selection.
 - `dhcpkit-cli`: a read-only packet inspector (`dhcpkit v4 ...`, `dhcpkit v6 ...`) with bounded input and no
   third-party dependencies.
+- `Message::decode_strict` with `options::StrictError`, which tells apart a missing cookie, a missing end, a bad
+  length and data after end, and `Message::meets_bootp_minimum`.
+
+### Changed
+
+- `Message::encode` refuses an `hlen` over 16, and never puts a DHCPNAK's options in `file` or `sname`
+  (`EncodeError::TooLarge` instead).
+- A final option 82 stays whole at the end of the options field while other options overload, so `echo_into`
+  now echoes it there.

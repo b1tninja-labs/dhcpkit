@@ -196,8 +196,8 @@ pub enum EchoOutcome {
     Nothing,
     /// The request's option 82 could not be decoded; nothing was added.
     Malformed,
-    /// The option could not be placed as the last option of the options
-    /// field without overload or splitting; the reply is left without it
+    /// The option could not be placed whole as the last option of the
+    /// options field; the reply is left without it
     /// (RFC 3046 section 2.2). The caller SHOULD count this.
     DoesNotFit,
 }
@@ -218,9 +218,9 @@ impl EchoOutcome {
 /// caller will pass to [`Message::encode`]) that the option lands whole in
 /// the options field, never in overloaded `sname` or `file`
 /// (RFC 3046 section 2.2). If it does not, option 82 is removed again and
-/// [`EchoOutcome::DoesNotFit`] is returned. A reply that already needs
-/// overload for its other options also yields `DoesNotFit`, because the
-/// current packer would place the last option in the overflow areas.
+/// [`EchoOutcome::DoesNotFit`] is returned. A reply whose other options need
+/// overload still gets the echo when the packer can hold the tail of the
+/// options field for it and spill the others into `file` / `sname`.
 #[must_use]
 pub fn echo_into(
     reply: &mut Message,
@@ -250,7 +250,7 @@ pub fn echo_into(
 }
 
 /// Trial-encode `reply` and report whether `value` is the final option of the
-/// options field, in one piece, with no overload option present.
+/// options field, in one piece.
 fn lands_last_in_main_area(reply: &Message, value: &[u8], max_len: usize) -> bool {
     let Ok(wire) = reply.encode(max_len) else {
         return false;
@@ -269,9 +269,6 @@ fn lands_last_in_main_area(reply: &Message, value: &[u8], max_len: usize) -> boo
                 let Some(data) = area.get(i + 2..i + 2 + usize::from(len)) else {
                     return false;
                 };
-                if c == code::OVERLOAD {
-                    return false;
-                }
                 last = Some((c, data));
                 i += 2 + usize::from(len);
             }
