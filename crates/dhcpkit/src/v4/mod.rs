@@ -9,6 +9,7 @@ mod message;
 pub mod msft;
 pub mod options;
 pub mod relay_info;
+pub mod reply;
 pub mod typed;
 
 pub use lease::Leases;
