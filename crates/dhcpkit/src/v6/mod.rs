@@ -4,6 +4,7 @@ pub mod duid;
 mod message;
 pub mod opts;
 pub mod relay;
+pub mod validate;
 
 pub use message::{
     IaAddr, IaNa, Message, MessageType, Nii, Opt, StatusCode, code, encode_arch_types,
