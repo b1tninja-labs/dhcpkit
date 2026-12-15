@@ -1,6 +1,9 @@
 //! A small bounded lease pool, in memory, with the clock passed in.
 
 use std::collections::BTreeMap;
+use std::net::Ipv4Addr;
+
+use crate::error::ConfigError;
 
 #[derive(Debug, Clone)]
 struct Lease {
@@ -99,7 +102,8 @@ impl Leases {
     }
 
     fn next_free(&self) -> Option<u32> {
-        let size = u64::from(self.last - self.first) + 1;
+        // A reversed range is an empty pool.
+        let size = u64::from(self.last.checked_sub(self.first)?) + 1;
         let mut ip = self.hint;
         for _ in 0..size {
             if !self.by_ip.contains_key(&ip) {
@@ -141,6 +145,104 @@ impl Leases {
                 },
             );
         }
+    }
+}
+
+/// A lease table with its range, lease time and offer hold stated once. It
+/// lives in memory only, and every operation that depends on time takes `now`
+/// in seconds.
+///
+/// At most [`capacity`](Self::capacity) addresses are held at once. When none
+/// is free, [`offer`](Self::offer) returns `None` and there is nothing to put
+/// in a DHCPOFFER.
+#[derive(Debug)]
+pub struct Pool {
+    leases: Leases,
+    lease_secs: u32,
+    offer_hold_secs: u32,
+}
+
+impl Pool {
+    /// A pool of the inclusive range `first..=last`.
+    ///
+    /// # Errors
+    /// [`ConfigError`] when `first` is above `last` or a time is zero.
+    pub fn new(
+        first: Ipv4Addr,
+        last: Ipv4Addr,
+        lease_secs: u32,
+        offer_hold_secs: u32,
+    ) -> Result<Self, ConfigError> {
+        if first > last {
+            return Err(ConfigError("pool range is reversed"));
+        }
+        if lease_secs == 0 || offer_hold_secs == 0 {
+            return Err(ConfigError("lease time and offer hold must be non-zero"));
+        }
+        Ok(Self {
+            leases: Leases::new(first.into(), last.into()),
+            lease_secs,
+            offer_hold_secs,
+        })
+    }
+
+    /// Number of addresses in the range.
+    #[must_use]
+    pub fn capacity(&self) -> u64 {
+        u64::from(self.leases.last - self.leases.first) + 1
+    }
+
+    /// Seconds a committed lease lasts.
+    #[must_use]
+    pub fn lease_secs(&self) -> u32 {
+        self.lease_secs
+    }
+
+    /// Seconds an offered address stays reserved.
+    #[must_use]
+    pub fn offer_hold_secs(&self) -> u32 {
+        self.offer_hold_secs
+    }
+
+    /// Reserve an address to offer to `key`, as [`Leases::allocate`] chooses
+    /// it, for the offer hold. `None` when the pool is exhausted.
+    pub fn offer(&mut self, key: &[u8], requested: Option<Ipv4Addr>, now: u64) -> Option<Ipv4Addr> {
+        self.leases
+            .allocate(
+                key,
+                requested.map(u32::from),
+                now,
+                u64::from(self.offer_hold_secs),
+            )
+            .map(Ipv4Addr::from)
+    }
+
+    /// Lease `ip` to `key` for the lease time. Returns `false`, changing
+    /// nothing, unless `key` holds `ip` at `now`.
+    pub fn commit(&mut self, ip: Ipv4Addr, key: &[u8], now: u64) -> bool {
+        if self.find(key, now) != Some(ip) {
+            return false;
+        }
+        self.leases
+            .bind(ip.into(), key, now, u64::from(self.lease_secs));
+        true
+    }
+
+    /// The address offered or leased to `key` at `now`.
+    pub fn find(&mut self, key: &[u8], now: u64) -> Option<Ipv4Addr> {
+        self.leases.find(key, now).map(Ipv4Addr::from)
+    }
+
+    /// Free what `key` holds.
+    pub fn release(&mut self, key: &[u8]) {
+        self.leases.release(key);
+    }
+
+    /// Keep `ip`, declined by its holder `key`, out of use for
+    /// `quarantine_secs`.
+    pub fn decline(&mut self, ip: Ipv4Addr, key: &[u8], now: u64, quarantine_secs: u32) {
+        self.leases
+            .decline(ip.into(), key, now, u64::from(quarantine_secs));
     }
 }
 
