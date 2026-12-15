@@ -21,8 +21,8 @@ that change what a reader would assume:
 
 | Source | Used for | State |
 |---|---|---|
-| IANA BOOTP and DHCP parameters registry | option numbers and names for `dhcp4.options.core`; the DHCP message type values | **Not read.** RFC 2132 is the source for the values the rows use today. Row `src.iana` |
-| IANA DHCPv6 parameters registry (named in RFC 9915 7.3, 24) | message types, option codes, status codes, DUID types beyond the four of 11.1 | **Not read.** Row `src.iana` |
+| IANA BOOTP and DHCP parameters registry | option numbers and names for `dhcp4.options.core`; the DHCP message type values | Read 2026-12-05 and compared with the code on 2026-12-14 (tables at the end of this file). Row `src.iana` |
+| IANA DHCPv6 parameters registry (named in RFC 9915 7.3, 24) | message types, option codes, status codes, DUID types beyond the four of 11.1 | Read 2026-12-05 and compared with the code on 2026-12-14 (tables at the end of this file). Row `src.iana` |
 
 ## pxekit as a source of what exists
 
@@ -116,3 +116,38 @@ done by a sibling session):
   row `dhcp4.interop.windows`. Windows-specific traps the spec itself has: 3.2.5.1 writes the RAS client identifier prefix
   without the trailing space that 3.2.5.2 has; 2.2.8 says option 249 should be used "instead of or in addition to" 121;
   2.2.5 gives a vendor class length of 8 that is wrong for the XBOX string.
+
+## Registry comparison 2026-12-14 (`src.iana`)
+
+Read through the `primarysource` tools `iana_read` and `iana_lookup` (no table here is from memory), then compared with the
+constants, enums and tables in `crates/dhcpkit/src` (read only; no code was changed).
+
+| Registry | File updated | Registry read |
+|---|---|---|
+| `bootp-dhcp-parameters` | 2026-02-02 | `options` (190 records), `message-type-53` (18), `relay-agent-sub-options` (values 1 and 2) |
+| `dhcpv6-parameters` | 2026-09-01 | `dhcpv6-parameters-1` Message Types (39 records, 0 to 37 and 38-255 unassigned), `-2` Option Codes (152, 0 to 150 and 151-65535 unassigned), `-5` Status Codes (25, 0 to 23 and 24-65535 unassigned), `-6` DUIDs (4) |
+
+Result: **no value the code names disagrees with the registry.** Every option code, message type, status code and DUID
+type the code names has the registry's number and the registry's name (checked one by one; list below). The differences
+are registry values the code does not name, and two values the code names that the registry does not assign.
+
+| Where | Registry | Code | Kind |
+|---|---|---|---|
+| DHCPv4 options 249 and 250 (`v4::classless::MS_CLASSLESS_STATIC_ROUTE`, `v4::msft::CONTINUATION`) | 224 to 254 "Reserved (Private Use)"; neither is assigned | named as Microsoft's use, with `[MS-DHCPE]` as the source | Not a mismatch; the source is the Microsoft specification, not IANA |
+| DHCPv4 message type 53, values 9 to 18 | 9 DHCPFORCERENEW (RFC 3203), 10 to 13 leasequery (RFC 4388), 14 and 15 bulk leasequery (RFC 6926), 16 to 18 active leasequery and TLS (RFC 7724) | `v4::MessageType` names 1 to 8; `from_u8` returns `None` above 8 and the raw value is kept (row `dhcp4.msgtype`) | By design; missing from the enum |
+| DHCPv4 options with no constant in `v4::options::code` (all the others in the registry, for example 2, 4, 5, 7, 81, 119) | named in the registry | carried as raw `(code, bytes)` by `v4::options` | By design (row `dhcp4.options.codec`); `dhcp4.options.core` is `[open]` for typed accessors |
+| DHCPv6 message types 14 to 37 | LEASEQUERY, LEASEQUERY-REPLY (RFC 5007), LEASEQUERY-DONE, LEASEQUERY-DATA (RFC 5460), RECONFIGURE-REQUEST, RECONFIGURE-REPLY (RFC 6977), DHCPV4-QUERY, DHCPV4-RESPONSE (RFC 7341), ACTIVELEASEQUERY, STARTTLS (RFC 7653), 24 to 35 failover (RFC 8156), ADDR-REG-INFORM, ADDR-REG-REPLY (RFC 9686) | `v6::MessageType` names 1 to 11; 12 and 13 are `v6::relay::RELAY_FORW` and `RELAY_REPL`; other values are kept raw (row `dhcp6.message`) | By design; missing from the enum |
+| DHCPv6 option codes 11, 19, 20 (OPTION_AUTH, OPTION_RECONF_MSG, OPTION_RECONF_ACCEPT) | named | present only as bare numbers in `v6::opts::ORO_FORBIDDEN`, with no named constant | Gap in naming only; values match the registry and RFC 9915 21.7 |
+| DHCPv6 option codes 82 and 83 (OPTION_SOL_MAX_RT, OPTION_INF_MAX_RT) | named, "Required for Solicit" and "Required for Information-request" | no constant (row `dhcp6.exchange.stateless` is `[open]`) | Missing; needed when that row is built. Information Refresh Time (32) is named |
+| DHCPv6 status codes 7 to 23 | UnknownQueryType, MalformedQuery, NotConfigured, NotAllowed (RFC 5007), QueryTerminated (RFC 5460), DataMissing, CatchUpComplete, NotSupported, TLSConnectionRefused (RFC 7653), AddressInUse through ExcessiveTimeSkew (RFC 8156, 16 to 22), NoSRv6LocatorAvail (23, RFC 10038) | `StatusCode` names 0 to 4 and 6; 5 (UseMulticast, Obsolete) is a private constant; others are kept as raw `u16` and `name()` returns `None` | By design |
+| DHCPv6 Option Request "Client ORO" column | "No" for 20 codes that equal the RFC 9915 21.7 list, and for many more (for example 37, 38, 43 to 48, 53, 61, 66, 68, 79 to 81, 87, 91 to 93, 114 to 135, 138 to 140, 149, 150) | `ORO_FORBIDDEN` holds the 20 of 21.7 and its doc comment says the registry forbids more | Consistent; note that the registry says "No" for 61 (OPTION_CLIENT_ARCH_TYPE) while RFC 5970 4 allows its code in an Option Request |
+| DHCPv6 DUID types | 1 DUID-LLT, 2 DUID-EN, 3 DUID-LL (RFC 9915), 4 DUID-UUID (RFC 6355) | `TYPE_LLT`, `TYPE_EN`, `TYPE_LL`, `TYPE_UUID` = 1 to 4 | Match |
+
+Values checked and found equal (name and number): DHCPv4 options 0, 1, 3, 6, 12, 15, 28, 33, 43, 50, 51, 52, 53, 54, 55, 56,
+57, 58, 59, 60, 61, 66, 67, 77, 82 (and sub-options 1 Agent Circuit ID, 2 Agent Remote ID), 93, 94, 97, 121, 255; DHCPv4
+message types 1 to 8; DHCPv6 option codes 1 to 9, 12 to 18, 23, 24, 25, 26, 32, 59, 60, 61, 62 (and 4 and 12 are marked
+Obsolete in the registry, as the code treats them); DHCPv6 message types 1 to 13; DHCPv6 status codes 0 to 6; DUID types
+1 to 4. HOP_COUNT_LIMIT, the ports and the multicast addresses are not in these registries (RFC 9915 7.1, 7.2, 7.6).
+
+Counts for the earlier survey in this file still hold on these revisions: 18 message type values, 190 option records, 22
+relay agent sub-option records, DHCPv6 message types 0 to 37, status codes 0 to 23, DUID types 1 to 4.
