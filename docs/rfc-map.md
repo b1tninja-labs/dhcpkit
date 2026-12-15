@@ -61,3 +61,49 @@ Sources outside the RFC series are in [sources.md](sources.md).
 - RFC 5970 body: outline only.
 - `rfc_search` was not used to look for further DHCP RFCs (for example option 82 sub-option RFCs beyond 3046 and 6607,
   leasequery, DHCPv6 relay options). None is claimed absent.
+
+## Verified 2026-12-14 (`src.recheck`)
+
+Every RFC section a `ROADMAP.md` row cites was read again on 2026-12-14 through `rfc_read` (text, not outline), with
+`rfc_outline` for the numbering and `rfc_errata` for the errata. The bullets under "Not re-read this pass" above were true
+on 2026-12-05 and are closed by this list. "Read" means the whole section text was read and each claim in the rows that
+cite it was compared with it.
+
+| Document | Sections read 2026-12-14 | Result |
+|---|---|---|
+| RFC 2131 | 2 (table 1, figure 2), 2.2, 3 and 3.1 (table 2), 4.1, 4.3.1 (table 3), 4.3.2, 4.3.3, 4.3.4, 4.3.5, 4.3.6 (table 4) | Every cite and every claim holds. 4.3.3 DECLINE: "MUST mark the network address as not available"; 4.3.4 RELEASE: "marks the network address as not allocated". Errata 490, 7177 and 7367 are in 4.1 and are editorial |
+| RFC 2132 | 2, 3.1, 3.2, 3.3, 3.5, 3.8, 3.14, 3.17, 8.4, 9.1 to 9.14 | Citations hold. One wording fix in `dhcp4.options.core` (3.14 and 3.17 do not say NVT ASCII; see below) |
+| RFC 3396 | 5, 6, 7 | Holds: aggregate buffer order is options, `file`, `sname`; no piece over 255 octets; same code in every piece; reassembly is a MUST |
+| RFC 3046 | 2.0, 2.1, 2.2, 3.1, 3.2 | Holds. The "last option" rule is a SHOULD for the server (2.2) and a SHALL for the relay (2.1) |
+| RFC 6607 | 7.2, 7.3, 8 | Holds. 7.3 also says the outermost Relay-forward's VSS option wins in DHCPv6 (not used by a row) |
+| RFC 4361 | 6.1 to 6.4 | Holds. Type 255, 4-octet IAID, then the DUID (6.1); servers MUST use option 61 when sent (6.3); chaddr fallback when absent (6.4, last paragraph) |
+| RFC 6842 | 3 | Holds: return option 61 unaltered if sent, never add it |
+| RFC 951 | 7 (7.1 to 7.5; 7.3 is an inline heading that `rfc_outline` does not list) | Holds |
+| RFC 1542 | 2.1, 3.1.1, 5.1, 5.4 | Holds. 2.1 is the 300-octet SHOULD check; 5.1 discards anything addressed to port 68 |
+| RFC 1534 | 2 (status Draft Standard, current, by `rfc_outline`) | Holds, with one overstatement fixed in `dhcp4.bootp` (see below) |
+| RFC 3442 | the client-behaviour text by line range (the document has no numbered sections in `rfc_outline`) and `rfc_info` | Holds, with one claim marked as a design choice in `dhcp4.options.classless` (see below) |
+| RFC 5970 | 3, 3.1 to 3.4, 4, 5 | Holds: option codes 59 to 62; 3.3 even length greater than zero; 3.4 length 3; 4 lists the seven message types and allows the codes in an Option Request of Reconfigure |
+| RFC 3646 | 3, 4, 5 | Holds |
+| RFC 9915 | 5 to 5.3, 6, 6.1, 6.2, 7.1 to 7.7 (table 1), 8, 9, 9.1, 9.2, 10, 11, 11.1 to 11.5, 13.1, 13.2, 16 and 16.1 to 16.14, 18.2.6, 18.3, 18.3.6, 19 and 19.1 to 19.4, 21.1, 21.4 to 21.7, 21.10, 21.13 to 21.17, 21.21 to 21.25, 24, Appendix A, Appendix B (parts 1 and 2) | Every cite holds. Not read in full: 6.3 (first paragraph only), 14.2, 18.2.7 (only the erratum), Appendix B part 3 and Appendix C. Three notes below |
+
+### Corrections made on 2026-12-14
+
+| Row | Was | Now | Source |
+|---|---|---|---|
+| `src.iana` anchor | "RFC 9915 7.3, 7.4 and 24 point at the registries" | 7.3, 21.13 and 24 name the registries; 7.4 only refers to RFC 7227 | RFC 9915 7.3 (iana.org URL), 7.4, 21.13 last paragraph, 24 |
+| `dhcp4.bootp` | "BOOTP service is optional and off by default" | BOOTP support is optional; a server not configured for it silently discards the request; only the automatic-address feature MUST default off | RFC 1534 2 |
+| `dhcp4.options.core` | host name and domain name "(NVT ASCII, ...)" | 3.14 refers to RFC 1035 for the character set; the trailing-NUL rule for NVT ASCII options is in RFC 2132 2 | RFC 2132 2, 3.14, 3.17 |
+| `dhcp4.options.classless` | "when a client asks for it, the server does not also send Router" stated as if it were RFC text | marked a design choice: RFC 3442 has a supporting client MUST request both options and MUST ignore Router when both arrive | RFC 3442 client behaviour |
+| `dhcp6.oro` | "a request, not a restriction" (18.3) | still true, with a note that RFC 9915 21.7 says other top-level option codes "MUST appear in the Option Request option or they will not be sent by the server", which reads stronger than 18.3 and 18.3.6 ("MAY return additional options"); the RFC is not self-consistent here | RFC 9915 18.3, 18.3.6, 21.7 |
+
+### Notes that change no row
+
+- RFC 9915 21.7 lists the codes an Option Request MUST NOT include as 20 option names; the IANA "Client ORO = No" column
+  agrees with all 20 (checked against `dhcpv6-parameters-2`). IANA also marks many further codes "No" (for example 37, 38,
+  43 to 48, 53, 66, 68, 79 to 81, 87, 91 to 93, 114 to 135, 138 to 140, 149, 150) and OPTION_CLIENT_ARCH_TYPE (61) "No",
+  while RFC 5970 4 says the codes of its four options MAY appear in an Option Request. The two sources differ for 61 only
+  in that the registry says a client does not request it. `ORO_FORBIDDEN` follows 21.7 and says so in its doc comment.
+- RFC 9915 21.22 refers to Section 18.2.10.1, which exists below the depth this pass read; it is not cited by a row.
+- Erratum counts at reading (2026-12-14, `rfc_errata`): RFC 9915 1 verified (8821, editorial, 18.2.7); RFC 2132 2 verified
+  (486, 2305) and 2 held; RFC 2131 7 verified, 2 held, 3 rejected (the verified ones include 489 and 7368 on 3.1, which are
+  editorial and touch no row).
