@@ -16,6 +16,9 @@ pub mod code {
     pub const SERVERID: u16 = 2;
     /// `OPTION_IA_NA` (21.4).
     pub const IA_NA: u16 = 3;
+    /// `OPTION_IA_TA` (21.5): obsolete (RFC 9915 appendix A). Ignored on
+    /// receipt and never to be sent.
+    pub const IA_TA: u16 = 4;
     /// `OPTION_IAADDR` (21.6).
     pub const IAADDR: u16 = 5;
     /// `OPTION_ORO` (21.7).
@@ -24,10 +27,17 @@ pub mod code {
     pub const PREFERENCE: u16 = 7;
     /// `OPTION_ELAPSED_TIME` (21.9).
     pub const ELAPSED_TIME: u16 = 8;
+    /// `OPTION_UNICAST`, Server Unicast (21.12): obsolete (RFC 9915 appendix
+    /// A). Ignored on receipt and never to be sent.
+    pub const UNICAST: u16 = 12;
     /// `OPTION_STATUS_CODE` (21.13).
     pub const STATUS_CODE: u16 = 13;
     /// `OPTION_RAPID_COMMIT` (21.14).
     pub const RAPID_COMMIT: u16 = 14;
+    /// `OPTION_IA_PD` (21.21).
+    pub const IA_PD: u16 = 25;
+    /// `OPTION_IAPREFIX` (21.22).
+    pub const IAPREFIX: u16 = 26;
     /// `OPTION_INFORMATION_REFRESH_TIME` (21.23).
     pub const INFORMATION_REFRESH_TIME: u16 = 32;
     /// `OPT_BOOTFILE_URL` (RFC 5970 section 3.1).
@@ -85,6 +95,14 @@ impl MessageType {
         })
     }
 
+    /// The client/server message type with this wire value. `None` for the
+    /// relay types 12 and 13 (see [`crate::v6::relay`]) and for values this
+    /// enum does not name; [`Message::decode_raw`] keeps those as raw values.
+    #[must_use]
+    pub fn from_wire(v: u8) -> Option<Self> {
+        Self::from_u8(v).ok()
+    }
+
     /// The wire value.
     #[must_use]
     pub fn to_u8(self) -> u8 {
@@ -121,6 +139,33 @@ impl Opt {
             code,
             data: data.into(),
         }
+    }
+
+    /// Decode an option area: the options field of a message, or the options
+    /// encapsulated in another option (RFC 9915 section 21.1). `buf` must be
+    /// exactly that area, so a nested option is bounded by its parent.
+    ///
+    /// # Errors
+    /// A [`DecodeError`] when an option header or value runs past `buf`.
+    pub fn decode_all(buf: &[u8]) -> Result<Vec<Opt>, DecodeError> {
+        parse_opts(buf)
+    }
+
+    /// Encode options back to back, with no padding, in the order given.
+    ///
+    /// # Errors
+    /// [`EncodeError::ValueTooLong`] for an option over 65535 octets.
+    pub fn encode_all(opts: &[Opt]) -> Result<Vec<u8>, EncodeError> {
+        let mut out = Vec::new();
+        put_opts(&mut out, opts)?;
+        Ok(out)
+    }
+
+    /// Whether this is an option RFC 9915 obsoleted: `IA_TA` or Server
+    /// Unicast. Such an option is ignored and processing continues.
+    #[must_use]
+    pub fn is_obsolete(&self) -> bool {
+        matches!(self.code, code::IA_TA | code::UNICAST)
     }
 }
 
@@ -166,6 +211,9 @@ pub struct IaAddr {
 }
 
 /// An `IA_NA` option (RFC 9915 section 21.4).
+///
+/// An `IA_PD` option (section 21.21) has the same layout, so this type holds
+/// either one; [`Message::ia_nas`] and [`Message::ia_pds`] say which.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IaNa {
     /// Identity association id.
@@ -216,6 +264,74 @@ impl IaNa {
             .filter_map(|o| IaAddr::decode(&o.data).ok())
             .collect()
     }
+
+    /// The value of T1, T2 or a lifetime that means "infinity" (RFC 9915
+    /// section 7.7).
+    pub const INFINITY: u32 = u32::MAX;
+
+    /// An IA as a client sends it: T1 and T2 are 0 (sections 21.4 and 21.21).
+    #[must_use]
+    pub fn request(iaid: u32, options: Vec<Opt>) -> Self {
+        Self {
+            iaid,
+            t1: 0,
+            t2: 0,
+            options,
+        }
+    }
+
+    /// False when T1 is greater than T2 and both are non-zero, in which case a
+    /// client discards the whole IA (sections 21.4 and 21.21). Not for a server
+    /// to apply to a client's message: it ignores T1 and T2.
+    #[must_use]
+    pub fn timers_valid(&self) -> bool {
+        self.t1 == 0 || self.t2 == 0 || self.t1 <= self.t2
+    }
+
+    /// The nested IA address options, failing on a malformed one where
+    /// [`IaNa::addresses`] skips it.
+    ///
+    /// # Errors
+    /// A [`DecodeError`] for a short IA address or bad options inside one.
+    pub fn checked_addresses(&self) -> Result<Vec<IaAddr>, DecodeError> {
+        self.options
+            .iter()
+            .filter(|o| o.code == code::IAADDR)
+            .map(|o| IaAddr::decode(&o.data))
+            .collect()
+    }
+
+    /// The nested IA Prefix options of an `IA_PD`, as (prefix length, prefix
+    /// and lifetimes); malformed ones are skipped. See
+    /// [`IaAddr::decode_prefix`].
+    #[must_use]
+    pub fn prefixes(&self) -> Vec<(u8, IaAddr)> {
+        self.options
+            .iter()
+            .filter(|o| o.code == code::IAPREFIX)
+            .filter_map(|o| IaAddr::decode_prefix(&o.data).ok())
+            .collect()
+    }
+
+    /// The nested IA Prefix options, failing on a malformed one.
+    ///
+    /// # Errors
+    /// A [`DecodeError`] from [`IaAddr::decode_prefix`].
+    pub fn checked_prefixes(&self) -> Result<Vec<(u8, IaAddr)>, DecodeError> {
+        self.options
+            .iter()
+            .filter(|o| o.code == code::IAPREFIX)
+            .map(|o| IaAddr::decode_prefix(&o.data))
+            .collect()
+    }
+
+    /// The status of this IA: its Status Code option, or Success without one.
+    ///
+    /// # Errors
+    /// As [`StatusCode::from_options`].
+    pub fn status(&self) -> Result<StatusCode, DecodeError> {
+        StatusCode::from_options(&self.options)
+    }
 }
 
 impl IaAddr {
@@ -236,6 +352,65 @@ impl IaAddr {
         })
     }
 
+    /// Decode the value of an IA Prefix option (RFC 9915 section 21.22):
+    /// lifetimes, a one-octet prefix length, 16 octets of prefix, options. The
+    /// prefix is returned in [`IaAddr::addr`] with all its bits as received.
+    ///
+    /// # Errors
+    /// A [`DecodeError`] when shorter than 25 octets, when nested options are
+    /// malformed, or when the prefix length is over 128 (codec policy).
+    pub fn decode_prefix(v: &[u8]) -> Result<(u8, Self), DecodeError> {
+        let h = v.get(..25).ok_or(DecodeError::Truncated("IAPREFIX"))?;
+        if h[8] > 128 {
+            return Err(DecodeError::InvalidValue("prefix length"));
+        }
+        let mut a = [0u8; 16];
+        a.copy_from_slice(&h[9..]);
+        Ok((
+            h[8],
+            Self {
+                addr: Ipv6Addr::from(a),
+                preferred: u32::from_be_bytes([h[0], h[1], h[2], h[3]]),
+                valid: u32::from_be_bytes([h[4], h[5], h[6], h[7]]),
+                options: parse_opts(&v[25..])?,
+            },
+        ))
+    }
+
+    /// Encode as the value of an IA Prefix option, with `addr` as the prefix.
+    ///
+    /// # Errors
+    /// [`EncodeError::ValueTooLong`] for a prefix length over 128 or oversized
+    /// nested options.
+    pub fn encode_prefix(&self, prefix_len: u8) -> Result<Vec<u8>, EncodeError> {
+        if prefix_len > 128 {
+            return Err(EncodeError::ValueTooLong("prefix length"));
+        }
+        let mut o = self.preferred.to_be_bytes().to_vec();
+        o.extend_from_slice(&self.valid.to_be_bytes());
+        o.push(prefix_len);
+        o.extend_from_slice(&self.addr.octets());
+        put_opts(&mut o, &self.options)?;
+        Ok(o)
+    }
+
+    /// False when the preferred lifetime is greater than the valid lifetime, in
+    /// which case a client discards the address or prefix (sections 21.6 and
+    /// 21.22).
+    #[must_use]
+    pub fn lifetimes_valid(&self) -> bool {
+        self.preferred <= self.valid
+    }
+
+    /// The status of this address or prefix: its Status Code option, or
+    /// Success without one.
+    ///
+    /// # Errors
+    /// As [`StatusCode::from_options`].
+    pub fn status(&self) -> Result<StatusCode, DecodeError> {
+        StatusCode::from_options(&self.options)
+    }
+
     /// Encode as an option value.
     ///
     /// # Errors
@@ -252,7 +427,8 @@ impl IaAddr {
 /// A Status Code option value (RFC 9915 section 21.13).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StatusCode {
-    /// Status code; 0 is Success, 2 is `NoAddrsAvail`.
+    /// Status code, one of the associated constants or any other value a peer
+    /// sent.
     pub status: u16,
     /// UTF-8 message.
     pub message: String,
@@ -263,6 +439,65 @@ impl StatusCode {
     pub const SUCCESS: u16 = 0;
     /// `NoAddrsAvail` (2).
     pub const NO_ADDRS_AVAIL: u16 = 2;
+    /// `UnspecFail` (1).
+    pub const UNSPEC_FAIL: u16 = 1;
+    /// `NoBinding` (3).
+    pub const NO_BINDING: u16 = 3;
+    /// `NotOnLink` (4).
+    pub const NOT_ON_LINK: u16 = 4;
+    /// `NoPrefixAvail` (6).
+    pub const NO_PREFIX_AVAIL: u16 = 6;
+    /// `UseMulticast` (5) is obsolete, so it has no public constant.
+    const OBSOLETE_USE_MULTICAST: u16 = 5;
+
+    /// A status to send. `None` for the obsolete `UseMulticast` value and for a
+    /// NUL-terminated message, neither of which may be sent.
+    #[must_use]
+    pub fn new(status: u16, message: impl Into<String>) -> Option<Self> {
+        let message = message.into();
+        if status == Self::OBSOLETE_USE_MULTICAST || message.ends_with('\0') {
+            return None;
+        }
+        Some(Self { status, message })
+    }
+
+    /// The RFC 9915 table 3 name of a live status value; `None` for obsolete
+    /// and unknown values.
+    #[must_use]
+    pub fn name(&self) -> Option<&'static str> {
+        Some(match self.status {
+            Self::SUCCESS => "Success",
+            Self::UNSPEC_FAIL => "UnspecFail",
+            Self::NO_ADDRS_AVAIL => "NoAddrsAvail",
+            Self::NO_BINDING => "NoBinding",
+            Self::NOT_ON_LINK => "NotOnLink",
+            Self::NO_PREFIX_AVAIL => "NoPrefixAvail",
+            _ => return None,
+        })
+    }
+
+    /// Whether this is the obsolete `UseMulticast` status, which a peer may
+    /// still send and nothing should act on.
+    #[must_use]
+    pub fn is_obsolete(&self) -> bool {
+        self.status == Self::OBSOLETE_USE_MULTICAST
+    }
+
+    /// The status of a message or of an option's nested options: the first
+    /// Status Code option, or Success when there is none (RFC 9915 sections 7.5
+    /// and 21.13).
+    ///
+    /// # Errors
+    /// [`DecodeError::Truncated`] when the option is under two octets.
+    pub fn from_options(options: &[Opt]) -> Result<Self, DecodeError> {
+        match options.iter().find(|o| o.code == code::STATUS_CODE) {
+            Some(o) => Self::decode(&o.data),
+            None => Ok(Self {
+                status: Self::SUCCESS,
+                message: String::new(),
+            }),
+        }
+    }
 
     /// Decode the option value; the message is lossily converted.
     ///
@@ -345,6 +580,34 @@ impl Message {
         })
     }
 
+    /// Decode a client/server message of any type, known or not, as
+    /// (msg-type, transaction-id, options).
+    ///
+    /// # Errors
+    /// A [`DecodeError`] for short input and malformed options, and
+    /// [`DecodeError::Unsupported`] for the relay types 12 and 13, whose header
+    /// differs (see [`crate::v6::relay`]).
+    pub fn decode_raw(buf: &[u8]) -> Result<(u8, [u8; 3], Vec<Opt>), DecodeError> {
+        let h = buf
+            .get(..4)
+            .ok_or(DecodeError::Truncated("DHCPv6 header"))?;
+        if matches!(h[0], super::relay::RELAY_FORW | super::relay::RELAY_REPL) {
+            return Err(DecodeError::Unsupported(h[0]));
+        }
+        Ok((h[0], [h[1], h[2], h[3]], parse_opts(&buf[4..])?))
+    }
+
+    /// Encode a client/server message with a raw type value, the inverse of
+    /// [`Message::decode_raw`]. Not for the relay types.
+    ///
+    /// # Errors
+    /// [`EncodeError::ValueTooLong`] for an option over 65535 octets.
+    pub fn encode_raw(msg_type: u8, xid: [u8; 3], opts: &[Opt]) -> Result<Vec<u8>, EncodeError> {
+        let mut o = vec![msg_type, xid[0], xid[1], xid[2]];
+        put_opts(&mut o, opts)?;
+        Ok(o)
+    }
+
     /// Encode to a datagram payload.
     ///
     /// # Errors
@@ -411,6 +674,90 @@ impl Message {
             .collect()
     }
 
+    /// Every `IA_PD` option, decoded; malformed ones are skipped.
+    #[must_use]
+    pub fn ia_pds(&self) -> Vec<IaNa> {
+        self.options
+            .iter()
+            .filter(|o| o.code == code::IA_PD)
+            .filter_map(|o| IaNa::decode(&o.data).ok())
+            .collect()
+    }
+
+    /// Every `IA_NA`, failing if one, or an address inside one, is malformed.
+    ///
+    /// # Errors
+    /// A [`DecodeError`] from the first malformed IA or nested option.
+    pub fn checked_ia_nas(&self) -> Result<Vec<IaNa>, DecodeError> {
+        self.options
+            .iter()
+            .filter(|o| o.code == code::IA_NA)
+            .map(|o| {
+                let ia = IaNa::decode(&o.data)?;
+                ia.checked_addresses()?;
+                Ok(ia)
+            })
+            .collect()
+    }
+
+    /// Every `IA_PD`, failing if one, or a prefix inside one, is malformed.
+    ///
+    /// # Errors
+    /// A [`DecodeError`] from the first malformed IA or nested option.
+    pub fn checked_ia_pds(&self) -> Result<Vec<IaNa>, DecodeError> {
+        self.options
+            .iter()
+            .filter(|o| o.code == code::IA_PD)
+            .map(|o| {
+                let ia = IaNa::decode(&o.data)?;
+                ia.checked_prefixes()?;
+                Ok(ia)
+            })
+            .collect()
+    }
+
+    /// The `IA_NA`s of a message received from a server, with the client's
+    /// discard rules applied (RFC 9915 sections 21.4 and 21.6): an IA with bad
+    /// T1/T2 is dropped, as is an address with preferred above valid. Malformed
+    /// entries and a misplaced IA Prefix are dropped too.
+    #[must_use]
+    pub fn ia_nas_from_server(&self) -> Vec<IaNa> {
+        usable(self.ia_nas(), code::IAADDR)
+    }
+
+    /// The `IA_PD`s of a message received from a server, with the client's
+    /// discard rules applied (RFC 9915 sections 21.21 and 21.22). Malformed
+    /// entries and a misplaced IA Address are dropped too.
+    #[must_use]
+    pub fn ia_pds_from_server(&self) -> Vec<IaNa> {
+        usable(self.ia_pds(), code::IAPREFIX)
+    }
+
+    /// The `IA_NA`s of a message received from a client. A server ignores T1,
+    /// T2 and the lifetimes a client sends, so they read as 0 and nothing is
+    /// discarded for their values. Malformed entries and a misplaced IA Prefix
+    /// are dropped.
+    #[must_use]
+    pub fn ia_nas_from_client(&self) -> Vec<IaNa> {
+        requested(self.ia_nas(), code::IAADDR)
+    }
+
+    /// The `IA_PD`s of a message received from a client, read as in
+    /// [`Message::ia_nas_from_client`].
+    #[must_use]
+    pub fn ia_pds_from_client(&self) -> Vec<IaNa> {
+        requested(self.ia_pds(), code::IAPREFIX)
+    }
+
+    /// The status of the message: its top-level Status Code option, or Success
+    /// without one.
+    ///
+    /// # Errors
+    /// As [`StatusCode::from_options`].
+    pub fn status(&self) -> Result<StatusCode, DecodeError> {
+        StatusCode::from_options(&self.options)
+    }
+
     /// The client architecture types (RFC 5970 section 3.3).
     ///
     /// # Errors
@@ -444,6 +791,61 @@ impl Message {
                 .collect::<Vec<_>>(),
         );
     }
+}
+
+/// An option nested in an IA, as the views of a received IA treat it.
+enum Nested {
+    /// This IA's own lease option, decoded.
+    Lease(IaAddr),
+    /// Any other option, kept as it is.
+    Other,
+    /// Malformed, or the other kind of IA's lease option.
+    Drop,
+}
+
+/// Classify `o` inside an IA whose leases are `kind` options.
+fn nested(o: &Opt, kind: u16) -> Nested {
+    let lease = match o.code {
+        code::IAADDR if kind == code::IAADDR => IaAddr::decode(&o.data).ok(),
+        code::IAPREFIX if kind == code::IAPREFIX => {
+            IaAddr::decode_prefix(&o.data).ok().map(|(_, a)| a)
+        }
+        code::IAADDR | code::IAPREFIX => None,
+        _ => return Nested::Other,
+    };
+    lease.map_or(Nested::Drop, Nested::Lease)
+}
+
+/// The client's view of server-sent IAs.
+fn usable(mut ias: Vec<IaNa>, kind: u16) -> Vec<IaNa> {
+    ias.retain(IaNa::timers_valid);
+    for ia in &mut ias {
+        ia.options.retain(|o| match nested(o, kind) {
+            Nested::Lease(a) => a.lifetimes_valid(),
+            Nested::Other => true,
+            Nested::Drop => false,
+        });
+    }
+    ias
+}
+
+/// The server's view of client-sent IAs: the ignored fields are zeroed.
+fn requested(mut ias: Vec<IaNa>, kind: u16) -> Vec<IaNa> {
+    // Where the two 4-octet lifetimes are in the lease option.
+    let lifetimes = if kind == code::IAADDR { 16..24 } else { 0..8 };
+    for ia in &mut ias {
+        ia.t1 = 0;
+        ia.t2 = 0;
+        ia.options.retain_mut(|o| match nested(o, kind) {
+            Nested::Lease(_) => {
+                o.data[lifetimes.clone()].fill(0);
+                true
+            }
+            Nested::Other => true,
+            Nested::Drop => false,
+        });
+    }
+    ias
 }
 
 /// Parse the architecture-types list of RFC 5970 section 3.3: an even,
