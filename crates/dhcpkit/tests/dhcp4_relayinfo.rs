@@ -165,8 +165,11 @@ fn reply_that_cannot_hold_it_is_sent_without_it() {
     let req = request_with(&v);
     let mut reply = req.reply_skeleton();
     reply.options.set(code::MESSAGE_TYPE, vec![2]);
-    // 300 - 240 = 60 octets of options field; leave too little for 82.
+    // 300 - 240 = 60 octets of options field; leave too little for 82, and
+    // take both overflow fields so that nothing can move out of its way.
     reply.options.set(code::MESSAGE, vec![b'm'; 50]);
+    reply.file = b"f".to_vec();
+    reply.sname = b"s".to_vec();
     let before = reply.clone();
     let out = echo_into(&mut reply, &req, &EchoPolicy::new(), 300);
     assert_eq!(out, EchoOutcome::DoesNotFit);
@@ -174,19 +177,47 @@ fn reply_that_cannot_hold_it_is_sent_without_it() {
     let wire = reply.encode(300).unwrap();
     let back = Message::decode(&wire).unwrap();
     assert!(!back.options.contains(OPTION_CODE));
-    assert!(back.file.is_empty() && back.sname.is_empty());
+    assert_eq!((&back.file[..], &back.sname[..]), (&b"f"[..], &b"s"[..]));
 }
 
-/// RFC 3046 2.2: a reply that needs overload for its own options still must
-/// not carry 82 in `file` / `sname`.
+/// RFC 3046 2.2: a reply that needs overload for its own options carries 82
+/// whole and last in the options field, never in `file` / `sname`; the other
+/// options move there instead.
 #[test]
-fn never_placed_in_overloaded_fields() {
+fn kept_in_the_options_field_when_others_overload() {
     let req = request_with(&sample());
     let mut reply = req.reply_skeleton();
     reply.options.set(code::MESSAGE_TYPE, vec![2]);
     reply.options.set(code::MESSAGE, vec![b'm'; 120]);
-    // Without 82 this encodes (it spills into file); with 82 it must not use it.
-    assert!(reply.encode(300).is_ok());
+    let out = echo_into(&mut reply, &req, &EchoPolicy::new(), 300);
+    assert_eq!(out, EchoOutcome::Echoed);
+    let wire = reply.encode(300).unwrap();
+    assert_eq!(wire.len(), 300);
+    let v = sample();
+    let tail = [&[OPTION_CODE, 14][..], &v[..], &[255]].concat();
+    assert!(
+        wire[FIXED_LEN..].ends_with(&tail),
+        "{:?}",
+        &wire[FIXED_LEN..]
+    );
+    // Overload is in use (option 52 = file) and `file` holds no option 82.
+    assert_eq!(&wire[FIXED_LEN..FIXED_LEN + 3], &[52, 1, 1]);
+    let mut spilled = dhcpkit::v4::Options::new();
+    dhcpkit::v4::options::parse_area(&wire[108..236], &mut spilled).unwrap();
+    assert!(!spilled.contains(OPTION_CODE));
+    let back = Message::decode_strict(&wire).unwrap();
+    assert_eq!(back.options.get(OPTION_CODE), Some(&v[..]));
+    assert_eq!(back.options.get(code::MESSAGE), Some(&[b'm'; 120][..]));
+}
+
+/// RFC 2131 table 3: a DHCPNAK has no overflow fields, so an echo that would
+/// need them is left out.
+#[test]
+fn a_nak_never_overloads_to_make_room() {
+    let req = request_with(&sample());
+    let mut reply = req.reply_skeleton();
+    reply.options.set(code::MESSAGE_TYPE, vec![6]);
+    reply.options.set(code::MESSAGE, vec![b'm'; 50]);
     let out = echo_into(&mut reply, &req, &EchoPolicy::new(), 300);
     assert_eq!(out, EchoOutcome::DoesNotFit);
     assert!(!reply.options.contains(OPTION_CODE));

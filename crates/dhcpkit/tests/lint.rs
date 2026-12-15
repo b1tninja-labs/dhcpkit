@@ -80,3 +80,17 @@ let a = Ipv4Addr::LOCALHOST;
     );
     assert_eq!(clean.len(), 0, "{clean:?}");
 }
+
+/// Row `dhcp4.options.opaque`: boot-protocol knowledge belongs to the consumer.
+#[test]
+fn library_source_does_not_name_pxe() {
+    let mut files = Vec::new();
+    sources(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+        &mut files,
+    );
+    for f in &files {
+        let text = fs::read_to_string(f).expect("read source");
+        assert!(!text.contains("PXE"), "{} names PXE", f.display());
+    }
+}
