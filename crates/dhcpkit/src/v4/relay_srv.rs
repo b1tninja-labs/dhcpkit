@@ -46,10 +46,10 @@ pub fn select_server_identifier(
     interface: &[Ipv4Addr],
     better: Option<Ipv4Addr>,
 ) -> Option<Ipv4Addr> {
-    if !giaddr.is_unspecified()
-        && let Some(b) = better.filter(|b| is_usable_unicast(*b))
-    {
-        return Some(b);
+    if !giaddr.is_unspecified() {
+        if let Some(b) = better.filter(|b| is_usable_unicast(*b)) {
+            return Some(b);
+        }
     }
     interface.iter().copied().find(|a| is_usable_unicast(*a))
 }
