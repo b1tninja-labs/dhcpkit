@@ -61,16 +61,8 @@ fn dhcp4_options_core() {}
 fn dhcp4_interop_windows() {}
 
 #[test]
-#[ignore = "dhcp4.bootp: not built"]
-fn dhcp4_bootp() {}
-
-#[test]
 #[ignore = "dhcp4.server.fsm: not built"]
 fn dhcp4_server_fsm() {}
-
-#[test]
-#[ignore = "dhcp4.relay: not built"]
-fn dhcp4_relay() {}
 
 #[test]
 #[ignore = "kit.seam: not built"]
@@ -81,16 +73,8 @@ fn kit_seam() {}
 fn dhcp6_obsolete() {}
 
 #[test]
-#[ignore = "dhcp6.exchange.stateless: not built"]
-fn dhcp6_exchange_stateless() {}
-
-#[test]
 #[ignore = "dhcp6.exchange.stateful: not built"]
 fn dhcp6_exchange_stateful() {}
-
-#[test]
-#[ignore = "dhcp6.relay.server: not built"]
-fn dhcp6_relay_server() {}
 
 #[test]
 #[ignore = "kit.hostile.noio: not built"]
