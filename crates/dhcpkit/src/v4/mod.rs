@@ -3,12 +3,14 @@
 //! Nothing here knows a boot protocol. A server built on these pieces decides
 //! what to answer and which options to add.
 
+pub mod bootp;
 pub mod classless;
 mod lease;
 mod message;
 pub mod msft;
 pub mod options;
 pub mod relay_info;
+pub mod relay_srv;
 pub mod reply;
 pub mod typed;
 

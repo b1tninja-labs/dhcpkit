@@ -4,6 +4,8 @@ pub mod duid;
 mod message;
 pub mod opts;
 pub mod relay;
+pub mod relay_server;
+pub mod stateless;
 pub mod validate;
 
 pub use message::{
